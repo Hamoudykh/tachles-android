@@ -14,6 +14,7 @@ const version = () => +/versionCode=(\d+)/.exec(adb('shell', 'dumpsys', 'package
 /** Taps a button of Android itself by its text. */
 const tap = (re, t) => until(() => { const x = adb('exec-out', 'uiautomator', 'dump', '/dev/tty'), m = [...x.matchAll(/<node [^>]*>/g)].map(y => y[0]).find(y => re.test(/ text="([^"]*)"/.exec(y)[1])); if (!m) return; const [a, b, c, d] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m).slice(1).map(Number); adb('shell', 'input', 'tap', String((a + c) / 2), String((b + d) / 2)); return true; }, t);
 
+try { adb('root'); adb('wait-for-device'); } catch { /* only the test of the message needs it */ }
 const srv = createServer((q, r) => { r.writeHead(200, {'Content-Type': 'application/vnd.android.package-archive'}); createReadStream('dist-test/v9.apk').pipe(r); }).listen(8000, '127.0.0.1');
 const [phone] = await _android.devices(); phone.setDefaultTimeout(6e4 * SLOW);
 process.on('uncaughtException', async e => { console.error(e); await Promise.race([shot('failed')?.catch(() => {}), sleep(2e4)]); process.exit(1); });
@@ -32,6 +33,15 @@ offline(true); let p = await open(); await p.getByRole('button', {name: 'Try aga
 offline(false); await sleep(3000 * SLOW); await until(async () => { if (await p.locator('input[type=password]').isVisible()) return true; await p.getByRole('button', {name: 'Try again'}).click({timeout: 2000}); }, 'sign-in page'); await shot('b-online'); ok(true, 'with internet it opens the live web app');
 ok(await p.evaluate(() => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('BackgroundGeolocation')), 'the web app can use the location service of the phone');
 ok((await p.evaluate(() => Capacitor.Plugins.Shell.info())).version === 1, 'the web app knows which Android version is installed');
+// Google gives this phone an address for messages. Then one arrives as Google would hand it over: with the app in the background, and with the app closed.
+const token = await p.evaluate(() => new Promise(async (ok, no) => { const P = Capacitor.Plugins.PushNotifications; P.addListener('registration', t => ok(t.value)); P.addListener('registrationError', e => no(Error(e.error))); await P.createChannel({id: 'jobs', name: 'Jobs', importance: 4, vibration: true}); P.register(); })); ok(token.length > 100, 'Google gives the phone an address for messages');
+const ring = (id, title) => adb('shell', `am broadcast -a com.google.android.c2dm.intent.RECEIVE -n ${PKG}/com.google.firebase.iid.FirebaseInstanceIdReceiver --es google.message_id ${id} --es from 888099118503 --es gcm.n.e 1 --es gcm.n.title '${title}' --es gcm.n.body 'Thu 7 Jan 10:00, Haifa' --es gcm.n.android_channel_id jobs --es gcm.n.tag ${id} --es url '#/work/${id}'`);
+const shows = title => until(() => adb('shell', 'dumpsys', 'notification', '--noredact').includes(title), 'message on the screen');
+for (const [id, how] of [['m1', 'in the background'], ['m2', 'closed']]) {
+  adb('shell', 'input', 'keyevent', 'HOME'); if (id === 'm2') { await sleep(1000); adb('shell', 'am', 'kill', PKG); await until(() => p.isClosed(), 'end of the app'); }
+  ring(id, 'New job: ' + id); await shows('New job: ' + id); adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await sleep(1500 * SLOW); await shot('n-' + id); await tap(new RegExp('New job: ' + id), 'message to tap');
+  p = await page(); await p.waitForFunction(h => location.hash === h, '#/work/' + id); ok(true, `with the app ${how}, the message shows, and a tap opens the job`);
+}
 await until(() => p.evaluate(async () => (await (await caches.open('tachles-1')).keys()).length > 3), 'stored copy of the app');
 await close(); offline(true); p = await open(); await p.locator('input[type=password]').waitFor(); await shot('c-later-offline'); ok(true, 'without internet the app still opens');
 

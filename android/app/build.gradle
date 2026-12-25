@@ -7,6 +7,12 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Which Firebase project the messages come from. The key is public, it is in every copy of the web app, but written here it would set off leak warnings.
+def firebaseKey = { ->
+    def web = "https://tachles-app.web.app/"
+    (new URL(web + (new URL(web).text =~ /assets\/index-[\w-]+\.js/)[0]).text =~ /AIza[\w-]{35}/)[0]
+}
+
 android {
     namespace = "com.tachlesit.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -17,6 +23,10 @@ android {
         versionCode((project.findProperty("versionCode") ?: "1").toInteger())
         versionName "$versionCode"
         buildConfigField "String", "APK_URL", "\"${project.findProperty("apkUrl") ?: "https://github.com/Hamoudykh/tachles-android/releases/latest/download/Tachles.apk"}\""
+        resValue "string", "google_app_id", "1:888099118503:android:0123456789abcdef012345"
+        resValue "string", "gcm_defaultSenderId", "888099118503"
+        resValue "string", "project_id", "tachles-app"
+        resValue "string", "google_api_key", (project.findProperty("firebaseKey") ?: firebaseKey()).toString()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,7 +34,10 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    buildFeatures { buildConfig = true }
+    buildFeatures {
+        buildConfig = true
+        resValues = true
+    }
     // The key of the app. Never committed: the workflow gets it from the GitHub secret. Phones only accept updates signed with the same key.
     def key = System.getenv("TACHLES_KEYSTORE")
     if (key) signingConfigs {

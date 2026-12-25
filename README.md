@@ -3,6 +3,7 @@
 The Android part of the Tachles app, the work tool of Tachles IT Services. It holds no data and no business code: it opens the web app at https://tachles-app.web.app and adds what a browser cannot do.
 
 - **Location during a shift**, also with the screen off, with a notice that stays visible.
+- **Messages** about a new job or a change, also when the app is closed. The web app decides what to send, Firebase delivers it.
 - **Updates itself.** The web app updates like every website. When this Android part changes, the web app offers "Update now", and the app downloads the new APK and opens the install window.
 - **Works without internet** after the first time, because the web app keeps itself on the phone.
 

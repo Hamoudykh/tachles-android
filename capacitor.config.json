@@ -13,6 +13,11 @@
   "plugins": {
     "SystemBars": {
       "style": "DARK"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "alert"
+      ]
     }
   }
 }

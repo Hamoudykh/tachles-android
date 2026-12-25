@@ -35,6 +35,11 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
+        <!-- Messages from the office. The phone gets an address for them only after sign-in, when the web app asks for it. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notice" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/coral" />
+
         <!-- Only this app may talk to the location service. -->
         <service
             android:name="com.equimaps.capacitor_background_geolocation.BackgroundGeolocationService"
