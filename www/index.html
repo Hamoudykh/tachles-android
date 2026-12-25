@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Tachles</title>
+<!-- Only shown when the app is opened for the first time without internet. After that the web app keeps itself on the phone. -->
+<style>body{font:17px/1.6 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;background:#0b1624;color:#fff}p{margin:0}button{font:inherit;font-weight:700;margin-top:12px;min-height:52px;border:0;border-radius:14px;background:#ff5a3c;color:#0b1624}</style></head><body>
+<p>No internet. Tachles needs it once, the first time.</p><p lang="he" dir="rtl">אין אינטרנט. בפעם הראשונה האפליקציה צריכה חיבור.</p>
+<button>Try again · <span lang="he">לנסות שוב</span></button>
+<script>const go = () => location.replace(window.WEBVIEW_SERVER_URL || 'https://tachles-app.web.app'); document.querySelector('button').onclick = go; addEventListener('online', go);</script></body></html>

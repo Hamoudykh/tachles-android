@@ -1,0 +1,75 @@
+name: Test on a virtual phone and release
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: release }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci && npm i -g playwright@1
+      - run: test/apks.sh
+      - name: Make room for the virtual phone (it needs 7.4 GB) by removing tools that we do not use
+        run: sudo rm -rf /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/ndk && df -h / /home
+      - name: Let the virtual phone use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-boot-timeout: 300
+          script: mkdir -p shots && SHOTS=shots NODE_PATH=$(npm root -g) npm run test:phone
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screens, path: shots, if-no-files-found: ignore }
+
+  # A separate machine, so that nothing used for the test can come near the key.
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", HAS_KEY: "${{ secrets.TACHLES_KEY != '' }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is this version new?
+        id: v
+        run: |
+          V=$(sed -nE 's/.*versionCode\(.*\?: "([0-9]+)"\).*/\1/p' android/app/build.gradle); [ -n "$V" ]
+          if [ "$HAS_KEY" != true ]; then echo "::warning::Not released: the secret TACHLES_KEY is missing."
+          elif gh release view "v$V" > /dev/null 2>&1; then echo "::notice::Version $V is already out. Raise versionCode to release a new one."
+          else echo "new=$V" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.v.outputs.new
+        uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - if: steps.v.outputs.new
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - if: steps.v.outputs.new
+        run: npm ci --ignore-scripts && npx cap sync android
+      - name: Build, sign and release
+        if: steps.v.outputs.new
+        env: { KEY: "${{ secrets.TACHLES_KEY }}", V: "${{ steps.v.outputs.new }}" }
+        run: |
+          read -r TACHLES_KEY_PASSWORD FILE <<< "$KEY"; echo "::add-mask::$TACHLES_KEY_PASSWORD"
+          export TACHLES_KEY_PASSWORD TACHLES_KEYSTORE="$RUNNER_TEMP/key.p12"; trap 'rm -f "$TACHLES_KEYSTORE"' EXIT
+          base64 -d <<< "$FILE" > "$TACHLES_KEYSTORE"
+          (cd android && ./gradlew :app:assembleRelease --console=plain -q)
+          cp android/app/build/outputs/apk/release/app-release.apk Tachles.apk
+          # Phones refuse an update with another signature, so never release one.
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs Tachles.apk | tee certs.txt
+          grep -q "$(cat signature.txt)" certs.txt
+          gh release create "v$V" Tachles.apk --title "Tachles for Android $V" --notes "Install it from https://tachles-app.web.app/android"

@@ -1,0 +1,18 @@
+{
+  "appId": "com.tachlesit.app",
+  "appName": "Tachles",
+  "webDir": "www",
+  "server": {
+    "url": "https://tachles-app.web.app",
+    "errorPath": "index.html"
+  },
+  "android": {
+    "useLegacyBridge": true,
+    "backgroundColor": "#0b1624"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

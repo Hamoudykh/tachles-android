@@ -1,0 +1,7 @@
+node_modules/
+dist-test/
+*.jks
+*.keystore
+*.p12
+local.properties
+.env*
