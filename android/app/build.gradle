@@ -20,10 +20,10 @@ android {
         applicationId "com.tachlesit.app"
         minSdkVersion rootProject.ext.minSdkVersion
         // Raise this number for every new APK. The workflow then releases it as v<number>.
-        versionCode((project.findProperty("versionCode") ?: "1").toInteger())
+        versionCode((project.findProperty("versionCode") ?: "2").toInteger())
         versionName "$versionCode"
         buildConfigField "String", "APK_URL", "\"${project.findProperty("apkUrl") ?: "https://github.com/Hamoudykh/tachles-android/releases/latest/download/Tachles.apk"}\""
-        resValue "string", "google_app_id", "1:888099118503:android:0123456789abcdef012345"
+        resValue "string", "google_app_id", "1:888099118503:android:4f9f7f252df11283f96a82"
         resValue "string", "gcm_defaultSenderId", "888099118503"
         resValue "string", "project_id", "tachles-app"
         resValue "string", "google_api_key", (project.findProperty("firebaseKey") ?: firebaseKey()).toString()
