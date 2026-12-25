@@ -5,20 +5,21 @@ import {createReadStream} from 'node:fs';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 const {_android} = createRequire(import.meta.url)('playwright');
-const PKG = 'com.tachlesit.app', SLOW = +(process.env.SLOW || 1), adb = (...a) => execFileSync('adb', a, {encoding: 'utf8'});
+const PKG = 'com.tachlesit.app', SLOW = +(process.env.SLOW || 1), adb = (...a) => execFileSync('adb', a, {encoding: 'utf8', timeout: 6e4 * SLOW});
 const sleep = ms => new Promise(ok => setTimeout(ok, ms)), shot = n => process.env.SHOTS && phone.screenshot({path: `${process.env.SHOTS}/${n}.png`});
 let n = 0; const ok = (c, t) => { if (!c) throw Error('FAILED: ' + t); console.log(`ok ${++n} ${t}`); };
 /** Waits until f gives something, up to 60 seconds. */
-const until = async (f, t) => { for (const end = Date.now() + 6e4 * SLOW; Date.now() < end; await sleep(1000)) { const r = await Promise.resolve().then(f).catch(() => null); if (r) return r; } throw Error('FAILED: no ' + t); };
+const until = async (f, t) => { for (const end = Date.now() + 6e4 * SLOW; Date.now() < end; await sleep(1000)) { const r = await Promise.race([Promise.resolve().then(f).catch(() => null), sleep(2e4)]); if (r) return r; } throw Error('FAILED: no ' + t); };
 const version = () => +/versionCode=(\d+)/.exec(adb('shell', 'dumpsys', 'package', PKG))?.[1];
 /** Taps a button of Android itself by its text. */
 const tap = (re, t) => until(() => { const x = adb('exec-out', 'uiautomator', 'dump', '/dev/tty'), m = [...x.matchAll(/<node [^>]*>/g)].map(y => y[0]).find(y => re.test(/ text="([^"]*)"/.exec(y)[1])); if (!m) return; const [a, b, c, d] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m).slice(1).map(Number); adb('shell', 'input', 'tap', String((a + c) / 2), String((b + d) / 2)); return true; }, t);
 
 const srv = createServer((q, r) => { r.writeHead(200, {'Content-Type': 'application/vnd.android.package-archive'}); createReadStream('dist-test/v9.apk').pipe(r); }).listen(8000, '127.0.0.1');
 const [phone] = await _android.devices(); phone.setDefaultTimeout(6e4 * SLOW);
-process.on('uncaughtException', async e => { console.error(e); await shot('failed')?.catch(() => {}); process.exit(1); });
+process.on('uncaughtException', async e => { console.error(e); await Promise.race([shot('failed')?.catch(() => {}), sleep(2e4)]); process.exit(1); });
+setTimeout(() => { throw Error('FAILED: longer than 15 minutes'); }, 9e5).unref();
 // A phone that has just started is busy for a while and shows messages about it over the app.
-adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'); await until(() => +adb('shell', 'cat', '/proc/loadavg').split(' ')[0] < 4, 'calm phone').catch(e => console.log(e.message + ', going on'));
+adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'); adb('shell', 'svc', 'power', 'stayon', 'true'); await until(() => +adb('shell', 'cat', '/proc/loadavg').split(' ')[0] < 4, 'calm phone').catch(e => console.log(e.message + ', going on'));
 /** The page of the running app. Right after a restart Playwright can still hold the old, closed one. */
 const page = () => until(async () => { const q = await (await phone.webView({pkg: PKG})).page(); q.setDefaultTimeout(6e4 * SLOW); return !q.isClosed() && q; }, 'page of the app');
 const open = () => { adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`); return page(); }, close = () => { adb('shell', 'am', 'force-stop', PKG); return until(() => p.isClosed(), 'end of the app'); };

@@ -30,8 +30,13 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           emulator-boot-timeout: 300
           script: mkdir -p shots && SLOW=3 SHOTS=shots NODE_PATH=$(npm root -g) npm run test:phone
+      - name: Pictures in the log
+        if: always()
+        run: for f in shots/*.png; do echo "PICTURE $f"; base64 -w 4000 "$f"; echo "END"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screens, path: shots, if-no-files-found: ignore }
