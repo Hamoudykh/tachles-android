@@ -14,9 +14,10 @@ const version = () => +/versionCode=(\d+)/.exec(adb('shell', 'dumpsys', 'package
 /** Taps a button of Android itself by its text. */
 const tap = (re, t) => until(() => { const x = adb('exec-out', 'uiautomator', 'dump', '/dev/tty'), m = [...x.matchAll(/<node [^>]*>/g)].map(y => y[0]).find(y => re.test(/ text="([^"]*)"/.exec(y)[1])); if (!m) return; const [a, b, c, d] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m).slice(1).map(Number); adb('shell', 'input', 'tap', String((a + c) / 2), String((b + d) / 2)); return true; }, t);
 
-try { adb('root'); adb('wait-for-device'); } catch { /* only the test of the message needs it */ }
+// Only an administrator of the phone may hand it a message. The switch cuts the connection for a moment.
+await until(() => { if (adb('shell', 'id', '-u').trim() === '0') return true; adb('root'); }, 'administrator access');
 const srv = createServer((q, r) => { r.writeHead(200, {'Content-Type': 'application/vnd.android.package-archive'}); createReadStream('dist-test/v9.apk').pipe(r); }).listen(8000, '127.0.0.1');
-const [phone] = await _android.devices(); phone.setDefaultTimeout(6e4 * SLOW);
+const phone = await until(async () => (await _android.devices())[0], 'phone'); phone.setDefaultTimeout(6e4 * SLOW);
 process.on('uncaughtException', async e => { console.error(e); await Promise.race([shot('failed')?.catch(() => {}), sleep(2e4)]); process.exit(1); });
 setTimeout(() => { throw Error('FAILED: longer than 15 minutes'); }, 9e5).unref();
 // A phone that has just started is busy for a while and shows messages about it over the app.
