@@ -69,9 +69,9 @@ jobs:
         if: steps.v.outputs.new
         env: { KEY: "${{ secrets.TACHLES_KEY }}", V: "${{ steps.v.outputs.new }}" }
         run: |
-          read -r TACHLES_KEY_PASSWORD FILE <<< "$KEY"; echo "::add-mask::$TACHLES_KEY_PASSWORD"
+          read -r -d '' TACHLES_KEY_PASSWORD FILE <<< "$KEY" || true; echo "::add-mask::$TACHLES_KEY_PASSWORD"
           export TACHLES_KEY_PASSWORD TACHLES_KEYSTORE="$RUNNER_TEMP/key.p12"; trap 'rm -f "$TACHLES_KEYSTORE"' EXIT
-          base64 -d <<< "$FILE" > "$TACHLES_KEYSTORE"
+          base64 -d <<< "${FILE//[[:space:]]/}" > "$TACHLES_KEYSTORE" # copying can add line breaks
           (cd android && ./gradlew :app:assembleRelease --console=plain -q)
           cp android/app/build/outputs/apk/release/app-release.apk Tachles.apk
           # Phones refuse an update with another signature, so never release one.
