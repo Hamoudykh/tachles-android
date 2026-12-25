@@ -16,8 +16,11 @@ const tap = (re, t) => until(() => { const x = adb('exec-out', 'uiautomator', 'd
 
 const srv = createServer((q, r) => { r.writeHead(200, {'Content-Type': 'application/vnd.android.package-archive'}); createReadStream('dist-test/v9.apk').pipe(r); }).listen(8000, '127.0.0.1');
 const [phone] = await _android.devices(); phone.setDefaultTimeout(6e4 * SLOW);
+process.on('uncaughtException', async e => { console.error(e); await shot('failed')?.catch(() => {}); process.exit(1); });
+// A phone that has just started is busy for a while and shows messages about it over the app.
+adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'); await until(() => +adb('shell', 'cat', '/proc/loadavg').split(' ')[0] < 4, 'calm phone').catch(e => console.log(e.message + ', going on'));
 /** The page of the running app. Right after a restart Playwright can still hold the old, closed one. */
-const page = () => until(async () => { const q = await (await phone.webView({pkg: PKG})).page(); return !q.isClosed() && q; }, 'page of the app');
+const page = () => until(async () => { const q = await (await phone.webView({pkg: PKG})).page(); q.setDefaultTimeout(6e4 * SLOW); return !q.isClosed() && q; }, 'page of the app');
 const open = () => { adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`); return page(); }, close = () => { adb('shell', 'am', 'force-stop', PKG); return until(() => p.isClosed(), 'end of the app'); };
 const offline = on => { adb('shell', 'cmd', 'connectivity', 'airplane-mode', on ? 'enable' : 'disable'); if (process.env.WEB) { adb('reverse', 'tcp:4173', 'tcp:4173'); if (on) adb('reverse', '--remove', 'tcp:4173'); } };
 
